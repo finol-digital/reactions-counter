@@ -116,6 +116,36 @@ describe('Reactions Counter Action', () => {
   })
 
   it.each([
+    { fieldName: 'Reactions', fieldId: 'field-1', page: 'first' },
+    { fieldName: 'Votes', fieldId: 'field-2', page: 'second' }
+  ])(
+    'should find a field on the $page page of fields',
+    async ({ fieldName, fieldId }) => {
+      const inputs: Record<string, string> = {
+        'project-url': 'https://github.com/orgs/test-org/projects/1',
+        'github-token': 'paged-token',
+        'field-name': fieldName
+      }
+      core.getInput.mockImplementation((name: string) => inputs[name] ?? '')
+
+      await run()
+
+      const variablesOf = (queryName: string) =>
+        Octokit.graphql.mock.calls
+          .filter(([query]) => (query as string).includes(`${queryName}(`))
+          .map(([, variables]) => variables)
+      expect(variablesOf('getProject')).toEqual([
+        { login: 'test-org', number: 1, cursor: null },
+        { login: 'test-org', number: 1, cursor: 'cursor-1' }
+      ])
+      expect(variablesOf('updateProjectItemFieldValue')).toEqual([
+        { projectId: 'project-1', itemId: 'item-1', fieldId, value: 2 }
+      ])
+      expect(core.setFailed).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each([
     'invalid-url',
     'https://notgithub.com/test-org/test-repo/projects/1',
     'https://example.com/github.com/test-org/test-repo/projects/1',
