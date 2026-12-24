@@ -13,7 +13,7 @@ const mockPageInfo: PageInfo = {
 }
 
 export const mockProjectQueryResponse: ProjectQueryResponse = {
-  repository: {
+  owner: {
     projectV2: {
       id: 'project-1',
       fields: {
@@ -57,6 +57,12 @@ export const mockProjectItemsResponse: ProjectItemsQueryResponse = {
             ],
             pageInfo: mockPageInfo
           }
+        },
+        {
+          // Pull requests and draft issues don't match the Issue fragment
+          id: 'item-2',
+          content: {} as never,
+          fieldValues: { nodes: [], pageInfo: mockPageInfo }
         }
       ],
       pageInfo: mockPageInfo
@@ -88,6 +94,9 @@ export const mockUpdateMutationResponse: GraphQLResponse<UpdateMutationResponse>
     }
   }
 
+// Shared across instances so that tests can inspect the calls
+export const graphql = jest.fn<(...args: unknown[]) => Promise<unknown>>()
+
 export class Octokit {
   options: {
     auth: string
@@ -97,7 +106,7 @@ export class Octokit {
     this.options = options
   }
 
-  graphql = jest.fn().mockImplementation(async (query: unknown) => {
+  graphql = graphql.mockImplementation(async (query: unknown) => {
     if (typeof query !== 'string') {
       throw new Error('Query must be a string')
     }
@@ -106,10 +115,11 @@ export class Octokit {
       result = mockUpdateMutationResponse
     } else if (query.includes('getProjectItems')) {
       result = mockProjectItemsResponse
-    } else if (query.includes('getProject') || query.includes('getProjectId')) {
+    } else if (query.includes('getProject')) {
       result = mockProjectQueryResponse
       if (this.options.auth.includes('missing')) {
-        result.repository.projectV2.fields.nodes = []
+        result = structuredClone(mockProjectQueryResponse)
+        result.owner.projectV2.fields.nodes = []
       }
       if (this.options.auth.includes('error')) {
         throw new Error('GraphQL Error')

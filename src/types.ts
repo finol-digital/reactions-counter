@@ -5,8 +5,12 @@ export interface PageInfo {
   endCursor: string | null
 }
 
+export type ProjectOwner =
+  | { type: 'repository'; login: string; repo: string }
+  | { type: 'organization' | 'user'; login: string }
+
 export interface ProjectQueryResponse {
-  repository: {
+  owner: {
     projectV2: {
       id: string
       fields: {

@@ -43610,16 +43610,51 @@ const Octokit = Octokit$1.plugin(requestLog, legacyRestEndpointMethods, paginate
   }
 );
 
+const INVALID_PROJECT_URL_MESSAGE = 'Invalid project URL format. Expected one of: ' +
+    'https://github.com/org/repo/projects/number, ' +
+    'https://github.com/orgs/org/projects/number, ' +
+    'https://github.com/users/user/projects/number';
 /**
- * Fetches all project fields with pagination
+ * Parses a project URL into the owner of the project and the project number.
+ * Projects can be addressed through a repository, an organization, or a user.
  */
-async function fetchAllFields(octokit, org, repo, projectNumber) {
-    const allFields = [];
+function parseProjectUrl(projectUrl) {
+    const match = projectUrl.match(/github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)/);
+    if (!match) {
+        throw new Error(INVALID_PROJECT_URL_MESSAGE);
+    }
+    const [, scope, name, number] = match;
+    const projectNumber = parseInt(number, 10);
+    // "orgs" and "users" are reserved by GitHub, so they are never account names
+    switch (scope) {
+        case 'orgs':
+            return { owner: { type: 'organization', login: name }, projectNumber };
+        case 'users':
+            return { owner: { type: 'user', login: name }, projectNumber };
+        default:
+            return {
+                owner: { type: 'repository', login: scope, repo: name },
+                projectNumber
+            };
+    }
+}
+/**
+ * Fetches the project ID and all project fields with pagination
+ */
+async function fetchProject(octokit, owner, projectNumber) {
+    // GraphQL rejects unused variables, so $repo is only declared when needed
+    const isRepository = owner.type === 'repository';
+    const repoVariable = isRepository ? '$repo: String!, ' : '';
+    const ownerSelector = isRepository
+        ? 'repository(owner: $login, name: $repo)'
+        : `${owner.type}(login: $login)`;
+    const fields = [];
+    let id = '';
     let cursor = null;
     let hasNextPage = true;
     while (hasNextPage) {
-        const project = await octokit.graphql(`query getProject($org: String!, $repo: String!, $number: Int!, $cursor: String) {
-        repository(owner: $org, name: $repo) {
+        const project = await octokit.graphql(`query getProject($login: String!, ${repoVariable}$number: Int!, $cursor: String) {
+        owner: ${ownerSelector} {
           projectV2(number: $number) {
             id
             fields(first: 100, after: $cursor) {
@@ -43648,19 +43683,21 @@ async function fetchAllFields(octokit, org, repo, projectNumber) {
           }
         }
       }`, {
-            org,
-            repo,
+            login: owner.login,
+            ...(owner.type === 'repository' && { repo: owner.repo }),
             number: projectNumber,
             cursor
         });
-        if (!project?.repository?.projectV2) {
+        if (!project?.owner?.projectV2) {
             throw new Error('Failed to get project data. Response: ' + JSON.stringify(project));
         }
-        allFields.push(...project.repository.projectV2.fields.nodes);
-        hasNextPage = project.repository.projectV2.fields.pageInfo.hasNextPage;
-        cursor = project.repository.projectV2.fields.pageInfo.endCursor;
+        const { projectV2 } = project.owner;
+        id = projectV2.id;
+        fields.push(...projectV2.fields.nodes);
+        hasNextPage = projectV2.fields.pageInfo.hasNextPage;
+        cursor = projectV2.fields.pageInfo.endCursor;
     }
-    return allFields;
+    return { id, fields };
 }
 /**
  * Fetches all project items with pagination
@@ -43815,37 +43852,20 @@ async function run() {
         const fieldName = getInput('field-name');
         // Initialize Octokit
         const octokit = new Octokit({ auth: githubToken });
-        // Extract project number, organization, and repository from project URL
-        const projectUrlMatch = projectUrl.match(/github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)/);
-        if (!projectUrlMatch) {
-            throw new Error('Invalid project URL format. Expected: https://github.com/org/repo/projects/number');
-        }
-        const [, org, repo, projectNumber] = projectUrlMatch;
+        const { owner, projectNumber } = parseProjectUrl(projectUrl);
         // Get project ID and fields using pagination
-        const fields = await fetchAllFields(octokit, org, repo, parseInt(projectNumber, 10));
+        const { id: projectId, fields } = await fetchProject(octokit, owner, projectNumber);
         // Find the target field
         const targetField = fields.find((field) => field.name === fieldName);
         if (!targetField) {
             throw new Error(`Field "${fieldName}" not found in project`);
         }
-        // Get project ID from a simple query
-        const projectIdQuery = await octokit.graphql(`query getProjectId($org: String!, $repo: String!, $number: Int!) {
-        repository(owner: $org, name: $repo) {
-          projectV2(number: $number) {
-            id
-          }
-        }
-      }`, {
-            org,
-            repo,
-            number: parseInt(projectNumber, 10)
-        });
-        const projectId = projectIdQuery.repository.projectV2.id;
         // Get all project items with pagination
         const projectItems = await fetchAllProjectItems(octokit, projectId);
         // Update each item with reaction count
         for (const item of projectItems) {
-            if (!item.content)
+            // Pull requests and draft issues come back as an empty object
+            if (!item.content?.id)
                 continue;
             const issue = item.content;
             // Get all reactions for this issue (handle pagination if needed)

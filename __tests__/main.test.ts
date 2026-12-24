@@ -42,6 +42,51 @@ describe('Reactions Counter Action', () => {
     expect(core.setOutput).toHaveBeenCalledWith('status', 'success')
   })
 
+  it.each([
+    {
+      url: 'https://github.com/test-org/test-repo/projects/1',
+      selector: 'repository(owner: $login, name: $repo)',
+      variables: { login: 'test-org', repo: 'test-repo' }
+    },
+    {
+      url: 'https://github.com/orgs/test-org/projects/1',
+      selector: 'organization(login: $login)',
+      variables: { login: 'test-org' }
+    },
+    {
+      url: 'https://github.com/orgs/test-org/projects/1/views/2',
+      selector: 'organization(login: $login)',
+      variables: { login: 'test-org' }
+    },
+    {
+      url: 'https://github.com/users/test-user/projects/1',
+      selector: 'user(login: $login)',
+      variables: { login: 'test-user' }
+    }
+  ])('should query the project owner for $url', async (testCase) => {
+    const inputs: Record<string, string> = {
+      'project-url': testCase.url,
+      'github-token': 'success-token',
+      'field-name': 'Reactions'
+    }
+    core.getInput.mockImplementation((name: string) => inputs[name] ?? '')
+
+    await run()
+
+    const [query, variables] = Octokit.graphql.mock.calls[0]
+    expect(query).toContain(testCase.selector)
+    expect((query as string).includes('$repo')).toBe(
+      'repo' in testCase.variables
+    )
+    expect(variables).toEqual({
+      ...testCase.variables,
+      number: 1,
+      cursor: null
+    })
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(core.setOutput).toHaveBeenCalledWith('status', 'success')
+  })
+
   it('should handle invalid project URL', async () => {
     core.getInput.mockImplementation((name: string) => {
       switch (name) {
@@ -59,7 +104,7 @@ describe('Reactions Counter Action', () => {
     await run()
 
     expect(core.setFailed).toHaveBeenCalledWith(
-      'Invalid project URL format. Expected: https://github.com/org/repo/projects/number'
+      expect.stringContaining('Invalid project URL format.')
     )
   })
 

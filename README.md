@@ -31,11 +31,19 @@ steps:
 
 ### Inputs
 
-| Input          | Description                                                                                     | Required |
-| -------------- | ----------------------------------------------------------------------------------------------- | -------- |
-| `project-url`  | The URL of the GitHub Project to update (format: <https://github.com/org/repo/projects/number>) | Yes      |
-| `github-token` | The GitHub token to use for authentication                                                      | Yes      |
-| `field-name`   | The name of the field in the GitHub Project to update with the reaction count                   | Yes      |
+| Input          | Description                                                                   | Required |
+| -------------- | ----------------------------------------------------------------------------- | -------- |
+| `project-url`  | The URL of the GitHub Project to update (see [Project URLs](#project-urls))   | Yes      |
+| `github-token` | The GitHub token to use for authentication                                    | Yes      |
+| `field-name`   | The name of the field in the GitHub Project to update with the reaction count | Yes      |
+
+#### Project URLs
+
+The following `project-url` formats are supported:
+
+- Repository: `https://github.com/org/repo/projects/number`
+- Organization: `https://github.com/orgs/org/projects/number`
+- User: `https://github.com/users/user/projects/number`
 
 ### Outputs
 
