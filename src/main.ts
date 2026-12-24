@@ -23,7 +23,7 @@ function parseProjectUrl(projectUrl: string): {
   projectNumber: number
 } {
   const match = projectUrl.match(
-    /github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)/
+    /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)(?:[/?#]|$)/
   )
   if (!match) {
     throw new Error(INVALID_PROJECT_URL_MESSAGE)

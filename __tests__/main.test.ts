@@ -59,6 +59,16 @@ describe('Reactions Counter Action', () => {
       variables: { login: 'test-org' }
     },
     {
+      url: 'https://github.com/orgs/test-org/projects/1?pane=info',
+      selector: 'organization(login: $login)',
+      variables: { login: 'test-org' }
+    },
+    {
+      url: 'github.com/test-org/test-repo/projects/1',
+      selector: 'repository(owner: $login, name: $repo)',
+      variables: { login: 'test-org', repo: 'test-repo' }
+    },
+    {
       url: 'https://github.com/users/test-user/projects/1',
       selector: 'user(login: $login)',
       variables: { login: 'test-user' }
@@ -74,7 +84,7 @@ describe('Reactions Counter Action', () => {
     await run()
 
     const [query, variables] = Octokit.graphql.mock.calls[0]
-    expect(query).toContain(testCase.selector)
+    expect(query).toContain(`owner: ${testCase.selector}`)
     expect((query as string).includes('$repo')).toBe(
       'repo' in testCase.variables
     )
@@ -83,15 +93,34 @@ describe('Reactions Counter Action', () => {
       number: 1,
       cursor: null
     })
+
+    // Only the issue is updated, not the item without issue content
+    const mutations = Octokit.graphql.mock.calls.filter(([query]) =>
+      (query as string).includes('updateProjectItemFieldValue')
+    )
+    expect(mutations.map(([, variables]) => variables)).toEqual([
+      {
+        projectId: 'project-1',
+        itemId: 'item-1',
+        fieldId: 'field-1',
+        value: 2
+      }
+    ])
     expect(core.setFailed).not.toHaveBeenCalled()
     expect(core.setOutput).toHaveBeenCalledWith('status', 'success')
   })
 
-  it('should handle invalid project URL', async () => {
+  it.each([
+    'invalid-url',
+    'https://notgithub.com/test-org/test-repo/projects/1',
+    'https://example.com/github.com/test-org/test-repo/projects/1',
+    'https://github.com/orgs/test-org/projects/1abc',
+    'https://github.com/orgs/test-org/projects/'
+  ])('should reject invalid project URL %s', async (url) => {
     core.getInput.mockImplementation((name: string) => {
       switch (name) {
         case 'project-url':
-          return 'invalid-url'
+          return url
         case 'github-token':
           return 'success-token'
         case 'field-name':
@@ -106,6 +135,7 @@ describe('Reactions Counter Action', () => {
     expect(core.setFailed).toHaveBeenCalledWith(
       expect.stringContaining('Invalid project URL format.')
     )
+    expect(Octokit.graphql).not.toHaveBeenCalled()
   })
 
   it('should handle missing field', async () => {

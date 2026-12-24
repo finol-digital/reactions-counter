@@ -43619,7 +43619,7 @@ const INVALID_PROJECT_URL_MESSAGE = 'Invalid project URL format. Expected one of
  * Projects can be addressed through a repository, an organization, or a user.
  */
 function parseProjectUrl(projectUrl) {
-    const match = projectUrl.match(/github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)/);
+    const match = projectUrl.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)(?:[/?#]|$)/);
     if (!match) {
         throw new Error(INVALID_PROJECT_URL_MESSAGE);
     }
