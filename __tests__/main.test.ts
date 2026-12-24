@@ -69,6 +69,11 @@ describe('Reactions Counter Action', () => {
       variables: { login: 'test-org', repo: 'test-repo' }
     },
     {
+      url: 'HTTPS://GitHub.com/Orgs/test-org/projects/1',
+      selector: 'organization(login: $login)',
+      variables: { login: 'test-org' }
+    },
+    {
       url: 'https://github.com/users/test-user/projects/1',
       selector: 'user(login: $login)',
       variables: { login: 'test-user' }

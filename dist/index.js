@@ -43619,14 +43619,14 @@ const INVALID_PROJECT_URL_MESSAGE = 'Invalid project URL format. Expected one of
  * Projects can be addressed through a repository, an organization, or a user.
  */
 function parseProjectUrl(projectUrl) {
-    const match = projectUrl.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)(?:[/?#]|$)/);
+    const match = projectUrl.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)(?:[/?#]|$)/i);
     if (!match) {
         throw new Error(INVALID_PROJECT_URL_MESSAGE);
     }
     const [, scope, name, number] = match;
     const projectNumber = parseInt(number, 10);
     // "orgs" and "users" are reserved by GitHub, so they are never account names
-    switch (scope) {
+    switch (scope.toLowerCase()) {
         case 'orgs':
             return { owner: { type: 'organization', login: name }, projectNumber };
         case 'users':

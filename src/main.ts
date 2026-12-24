@@ -23,7 +23,7 @@ function parseProjectUrl(projectUrl: string): {
   projectNumber: number
 } {
   const match = projectUrl.match(
-    /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)(?:[/?#]|$)/
+    /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/projects\/(\d+)(?:[/?#]|$)/i
   )
   if (!match) {
     throw new Error(INVALID_PROJECT_URL_MESSAGE)
@@ -33,7 +33,7 @@ function parseProjectUrl(projectUrl: string): {
   const projectNumber = parseInt(number, 10)
 
   // "orgs" and "users" are reserved by GitHub, so they are never account names
-  switch (scope) {
+  switch (scope.toLowerCase()) {
     case 'orgs':
       return { owner: { type: 'organization', login: name }, projectNumber }
     case 'users':
